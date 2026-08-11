@@ -1,0 +1,21 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{userId}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+    match /users/{userId}/{financeCollection}/{financeId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId
+        && financeCollection in ["accounts", "transactions", "budgets", "savingsGoals"];
+    }
+    match /accountabilityInvites/{inviteId} {
+      allow read, write: if request.auth != null;
+    }
+    match /accountabilityRelationships/{relationshipId}/{document=**} {
+      allow read, write: if request.auth != null;
+    }
+    match /knowledgeSources/{document=**} { allow read: if request.auth != null; allow write: if false; }
+    match /knowledgeDocuments/{document=**} { allow read: if request.auth != null; allow write: if false; }
+    match /knowledgeChunks/{document=**} { allow read: if request.auth != null; allow write: if false; }
+  }
+}
