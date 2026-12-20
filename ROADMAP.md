@@ -1,7 +1,3 @@
 # Roadmap
-
-- [x] Phase 1: application shell and responsive dashboard
-- [x] Phase 2: finance domain foundation, calculations, validation, repository, and money dashboard
-- [ ] Phase 3: habits and goals
-- [ ] Phase 4: offline-first synchronization
-- [ ] Phase 5+: analytics, accountability, AI and knowledge engine
+1-5 built (foundation, money, habits/goals/analytics, offline, launch readiness) but unverified against live Firebase; see BETA_CHECKLIST.md for what must be proven before real users.
+Next: closed beta fixes. Then: push reminders (Cloud Messaging + Functions), CSP, error monitoring, per-item documents to remove array conflicts, balance snapshots and pagination. Later: human accountability, AI accountability and coach, Help Me Decide, Knowledge Engine, subscriptions, Android companion.
