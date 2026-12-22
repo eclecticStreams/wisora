@@ -1,0 +1,272 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+
+    // Profile document. Money subcollections follow below; every other path is denied by the default rule.
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+
+      allow create: if isOwner(userId)
+        && request.resource.data.uid == userId
+        && request.resource.data.subscriptionTier == 'free'
+        && request.resource.data.currency is string && request.resource.data.currency.size() == 3
+        && request.resource.data.fullName is string && request.resource.data.fullName.size() > 0 && request.resource.data.fullName.size() <= 80
+        && request.resource.data.onboardingCompleted == false
+        && request.resource.data.keys().hasOnly(['uid','email','fullName','currency','timezone','focusAreas','onboardingCompleted','theme','subscriptionTier','createdAt','updatedAt','notificationPrefs','deleting']);
+
+      // Immutable: uid, email, subscriptionTier (server-managed), createdAt.
+      allow update: if isOwner(userId)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.subscriptionTier == resource.data.subscriptionTier
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.fullName is string && request.resource.data.fullName.size() > 0 && request.resource.data.fullName.size() <= 80
+        && request.resource.data.currency is string && request.resource.data.currency.size() == 3
+        && request.resource.data.theme in ['system','light','dark']
+        && (!('deleting' in request.resource.data) || request.resource.data.deleting is bool)
+        && request.resource.data.keys().hasOnly(['uid','email','fullName','currency','timezone','focusAreas','onboardingCompleted','theme','subscriptionTier','createdAt','updatedAt','notificationPrefs','deleting']);
+
+      // Only during the two-phase account deletion flow: the client first sets deleting = true, removes its records, then the profile.
+      allow delete: if isOwner(userId) && resource.data.get('deleting', false) == true;
+    }
+
+
+    // ---- Phase 2: Money ------------------------------------------------
+    function acct(uid, id) {
+      return get(/databases/$(database)/documents/users/$(uid)/accounts/$(id)).data;
+    }
+    function isInt(v) { return v is int; }
+    function ownedCommon(uid, d) { return d.ownerId == uid && isInt(d.createdAt) && isInt(d.updatedAt); }
+    function immutableOnUpdate(d) {
+      return d.ownerId == resource.data.ownerId && d.createdAt == resource.data.createdAt;
+    }
+
+    function validAccount(uid, d) {
+      return ownedCommon(uid, d)
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 60
+        && d.type in ['bank','wallet','cash','savings','investment','other']
+        && d.currency is string && d.currency.size() == 3
+        && isInt(d.openingBalanceMinor) && d.openingBalanceMinor > -9007199254740991 && d.openingBalanceMinor < 9007199254740991
+        && d.archived is bool && d.allowNegative is bool
+        && d.keys().hasOnly(['id','ownerId','name','type','currency','openingBalanceMinor','archived','allowNegative','createdAt','updatedAt']);
+    }
+    match /users/{userId}/accounts/{accountId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && validAccount(userId, request.resource.data) && request.resource.data.id == accountId;
+      // Currency is immutable once an account exists, so existing transactions stay consistent. Archive instead of delete.
+      allow update: if isOwner(userId) && validAccount(userId, request.resource.data)
+        && immutableOnUpdate(request.resource.data) && request.resource.data.currency == resource.data.currency;
+      // Accounts are archived, never deleted, except while the owner is deleting their whole account.
+      allow delete: if isOwner(userId) && get(/databases/$(database)/documents/users/$(userId)).data.get('deleting', false) == true;
+    }
+
+    function validTx(uid, d) {
+      // One lookup of the source account (a single get() per transaction keeps batched imports under the rules call limit).
+      let src = acct(uid, d.accountId);
+      return ownedCommon(uid, d)
+        && d.type in ['income','expense','transfer']
+        && isInt(d.amountMinor) && d.amountMinor > 0 && d.amountMinor < 9007199254740991
+        && isInt(d.occurredAt)
+        && d.status == 'posted'
+        && d.description is string && d.description.size() <= 200
+        && d.notes is string && d.notes.size() <= 2000
+        && d.accountId is string
+        && src.currency == d.currency
+        && src.archived == false
+        && (d.type == 'transfer'
+              ? (d.destinationAccountId is string && d.destinationAccountId != d.accountId
+                 && acct(uid, d.destinationAccountId).currency == d.currency
+                 && acct(uid, d.destinationAccountId).archived == false
+                 && !('categoryId' in d))
+              : (!('destinationAccountId' in d) && !('savingsGoalId' in d)))
+        && d.keys().hasOnly(['id','ownerId','type','amountMinor','currency','accountId','destinationAccountId','categoryId','description','notes','occurredAt','savingsGoalId','importId','status','createdAt','updatedAt'])
+        && (!('importId' in d) || (d.importId is string && d.importId.size() <= 64));
+    }
+    match /users/{userId}/transactions/{txId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && validTx(userId, request.resource.data) && request.resource.data.id == txId;
+      allow update: if isOwner(userId) && validTx(userId, request.resource.data) && immutableOnUpdate(request.resource.data);
+      allow delete: if isOwner(userId);
+    }
+
+    match /users/{userId}/budgets/{budgetId} {
+      function validBudget(d) {
+        return ownedCommon(userId, d)
+          && d.name is string && d.name.size() > 0 && d.name.size() <= 60
+          && (d.categoryId == null || d.categoryId is string)
+          && isInt(d.amountMinor) && d.amountMinor > 0
+          && d.currency is string && d.currency.size() == 3
+          && d.period in ['monthly','weekly','custom']
+          && (d.startAt == null || isInt(d.startAt)) && (d.endAt == null || isInt(d.endAt))
+          && (d.period != 'custom' || (d.startAt != null && d.endAt != null && d.endAt > d.startAt))
+          && isInt(d.warnPct) && d.warnPct >= 1 && d.warnPct <= 100
+          && d.archived is bool
+          && d.keys().hasOnly(['id','ownerId','name','categoryId','amountMinor','currency','period','startAt','endAt','warnPct','archived','createdAt','updatedAt']);
+      }
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && validBudget(request.resource.data) && request.resource.data.id == budgetId;
+      allow update: if isOwner(userId) && validBudget(request.resource.data) && immutableOnUpdate(request.resource.data);
+      allow delete: if isOwner(userId);
+    }
+
+    match /users/{userId}/savingsGoals/{goalId} {
+      function validGoal(d) {
+        return ownedCommon(userId, d)
+          && d.name is string && d.name.size() > 0 && d.name.size() <= 60
+          && d.description is string && d.description.size() <= 500
+          && isInt(d.targetMinor) && d.targetMinor > 0
+          && d.currency is string && d.currency.size() == 3
+          && (d.deadlineAt == null || isInt(d.deadlineAt))
+          && d.accountId is string && acct(userId, d.accountId).currency == d.currency
+          && d.status in ['active','completed','archived']
+          && d.keys().hasOnly(['id','ownerId','name','description','targetMinor','currency','deadlineAt','accountId','status','createdAt','updatedAt']);
+      }
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && validGoal(request.resource.data) && request.resource.data.id == goalId;
+      allow update: if isOwner(userId) && validGoal(request.resource.data) && immutableOnUpdate(request.resource.data);
+      allow delete: if isOwner(userId);
+    }
+
+    // ---- Phase 3: Habits and Goals -------------------------------------
+    function dateKey(v) { return v is string && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'); }
+
+    match /users/{userId}/habits/{habitId} {
+      function validHabit(d) {
+        return ownedCommon(userId, d)
+          && d.name is string && d.name.size() > 0 && d.name.size() <= 80
+          && d.description is string && d.description.size() <= 500
+          && d.category is string && d.category.size() <= 40
+          && (d.target == null || (d.target is number && d.target > 0 && d.target <= 1000000))
+          && d.unit is string && d.unit.size() <= 30
+          && dateKey(d.startDate) && (d.endDate == null || dateKey(d.endDate))
+          && d.schedule is list && d.schedule.size() >= 1 && d.schedule.size() <= 60
+          && d.pauses is list && d.pauses.size() <= 200
+          && d.status in ['active','archived']
+          && (d.linkedGoalId == null || d.linkedGoalId is string)
+          && d.keys().hasOnly(['id','ownerId','name','description','category','target','unit','startDate','endDate','schedule','pauses','status','linkedGoalId','minimum','createdAt','updatedAt'])
+          && (!('minimum' in d) || d.minimum == null || (d.minimum is map && d.minimum.label is string && d.minimum.label.size() <= 60 && (d.minimum.target == null || (d.minimum.target is number && d.minimum.target > 0))));
+      }
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && validHabit(request.resource.data) && request.resource.data.id == habitId;
+      allow update: if isOwner(userId) && validHabit(request.resource.data) && immutableOnUpdate(request.resource.data);
+      allow delete: if isOwner(userId);
+    }
+
+    // One log per habit per day: the document id is habitId_date, so duplicates are impossible.
+    match /users/{userId}/habitLogs/{logId} {
+      function validLog(d) {
+        return ownedCommon(userId, d)
+          && dateKey(d.date) && d.habitId is string
+          && logId == d.habitId + '_' + d.date
+          && d.id == logId
+          && exists(/databases/$(database)/documents/users/$(userId)/habits/$(d.habitId))
+          && (d.value == null || (d.value is number && d.value >= 0 && d.value <= 1000000))
+          && d.note is string && d.note.size() <= 500
+          && d.keys().hasOnly(['id','ownerId','habitId','date','value','note','minimum','createdAt','updatedAt'])
+          && (!('minimum' in d) || d.minimum is bool);
+      }
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && validLog(request.resource.data);
+      allow update: if isOwner(userId) && validLog(request.resource.data) && immutableOnUpdate(request.resource.data);
+      allow delete: if isOwner(userId);
+    }
+
+    match /users/{userId}/lifeGoals/{goalId} {
+      function validLifeGoal(d) {
+        return ownedCommon(userId, d)
+          && d.name is string && d.name.size() > 0 && d.name.size() <= 80
+          && d.description is string && d.description.size() <= 1000
+          && d.type in ['financial','habit','learning','fitness','productivity','personal','custom']
+          && (d.targetValue == null || (d.targetValue is number && d.targetValue > 0))
+          && d.unit is string && d.unit.size() <= 30
+          && dateKey(d.startDate) && (d.deadline == null || dateKey(d.deadline))
+          && d.priority in ['low','medium','high']
+          && d.status in ['active','paused','completed','archived']
+          && d.milestones is list && d.milestones.size() <= 50
+          && d.progress is list && d.progress.size() <= 400
+          && (d.linkedSavingsGoalId == null || d.linkedSavingsGoalId is string)
+          && d.keys().hasOnly(['id','ownerId','name','description','type','targetValue','unit','startDate','deadline','priority','status','milestones','progress','linkedSavingsGoalId','createdAt','updatedAt']);
+      }
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && validLifeGoal(request.resource.data) && request.resource.data.id == goalId;
+      allow update: if isOwner(userId) && validLifeGoal(request.resource.data) && immutableOnUpdate(request.resource.data);
+      allow delete: if isOwner(userId);
+    }
+
+    match /users/{userId}/notes/{noteId} {
+      function validNote(d) {
+        return ownedCommon(userId, d)
+          && d.kind in ['note','idea','decision','reminder']
+          && d.text is string && d.text.size() > 0 && d.text.size() <= 1000
+          && (d.remindOn == null || dateKey(d.remindOn))
+          && d.done is bool
+          && d.keys().hasOnly(['id','ownerId','kind','text','remindOn','done','createdAt','updatedAt']);
+      }
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && validNote(request.resource.data) && request.resource.data.id == noteId;
+      allow update: if isOwner(userId) && validNote(request.resource.data) && immutableOnUpdate(request.resource.data);
+      allow delete: if isOwner(userId);
+    }
+
+    match /users/{userId}/obstacles/{obsId} {
+      function validObstacle(d) {
+        return ownedCommon(userId, d)
+          && d.habitId is string && dateKey(d.weekStart)
+          && obsId == d.habitId + '_' + d.weekStart && d.id == obsId
+          && d.reason in ['busy','tired','forgot','too_big','schedule','motivation','away','other']
+          && d.note is string && d.note.size() <= 300
+          && d.keys().hasOnly(['id','ownerId','habitId','weekStart','reason','note','createdAt','updatedAt']);
+      }
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && validObstacle(request.resource.data);
+      allow update: if isOwner(userId) && validObstacle(request.resource.data) && immutableOnUpdate(request.resource.data);
+      allow delete: if isOwner(userId);
+    }
+
+    match /users/{userId}/reviews/{revId} {
+      function validReview(d) {
+        return ownedCommon(userId, d)
+          && d.kind in ['day','week','month'] && dateKey(d.period)
+          && revId == d.kind + '_' + d.period && d.id == revId
+          && d.wentWell is string && d.wentWell.size() <= 2000
+          && d.didntGoWell is string && d.didntGoWell.size() <= 2000
+          && d.obstacles is string && d.obstacles.size() <= 2000
+          && d.change is string && d.change.size() <= 2000
+          && d.keys().hasOnly(['id','ownerId','kind','period','wentWell','didntGoWell','obstacles','change','createdAt','updatedAt']);
+      }
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && validReview(request.resource.data);
+      allow update: if isOwner(userId) && validReview(request.resource.data) && immutableOnUpdate(request.resource.data);
+      allow delete: if isOwner(userId);
+    }
+
+    match /users/{userId}/recurring/{recId} {
+      function validRecurring(d) {
+        let src = acct(userId, d.accountId);
+        return ownedCommon(userId, d)
+          && d.type in ['income','expense','transfer']
+          && isInt(d.amountMinor) && d.amountMinor > 0 && d.amountMinor < 9007199254740991
+          && d.currency is string && src.currency == d.currency
+          && d.description is string && d.description.size() <= 200
+          && d.notes is string && d.notes.size() <= 2000
+          && d.frequency in ['weekly','monthly','yearly']
+          && dateKey(d.startDate) && (d.endDate == null || dateKey(d.endDate)) && (d.skipThrough == null || dateKey(d.skipThrough))
+          && d.active is bool
+          && (d.type == 'transfer'
+                ? (d.destinationAccountId is string && d.destinationAccountId != d.accountId
+                   && acct(userId, d.destinationAccountId).currency == d.currency && !('categoryId' in d))
+                : !('destinationAccountId' in d))
+          && d.keys().hasOnly(['id','ownerId','type','amountMinor','currency','accountId','destinationAccountId','categoryId','description','notes','frequency','startDate','endDate','skipThrough','active','createdAt','updatedAt']);
+      }
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && validRecurring(request.resource.data) && request.resource.data.id == recId;
+      allow update: if isOwner(userId) && validRecurring(request.resource.data) && immutableOnUpdate(request.resource.data);
+      allow delete: if isOwner(userId);
+    }
+
+    match /{document=**} { allow read, write: if false; }
+  }
+}

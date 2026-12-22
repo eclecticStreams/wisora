@@ -1,0 +1,67 @@
+@import "tailwindcss";
+
+/* Wisora design tokens. Brand blue and navy are taken from the logo. */
+:root {
+  --bg: #f7f8fc;
+  --surface: #ffffff;
+  --surface-2: #eef1f9;
+  --border: #dde2f0;
+  --text: #0b1560;
+  --text-muted: #4b557f;
+  --primary: #0a4fe0;
+  --primary-hover: #0840b8;
+  --primary-contrast: #ffffff;
+  --success: #0b7a4b;
+  --warning: #9a5b00;
+  --danger: #b4231f;
+  --focus: #0a4fe0;
+  --radius: 14px;
+  --shadow: 0 1px 2px rgb(11 21 96 / 0.06), 0 4px 16px rgb(11 21 96 / 0.05);
+}
+:root[data-theme="dark"] {
+  --bg: #070b24;
+  --surface: #0e1438;
+  --surface-2: #161d4a;
+  --border: #252e63;
+  --text: #eef1ff;
+  --text-muted: #aab3dd;
+  --primary: #5b8dff;
+  --primary-hover: #7aa2ff;
+  --primary-contrast: #06103a;
+  --success: #4cd29a;
+  --warning: #f0b45a;
+  --danger: #ff8a85;
+  --focus: #8fb0ff;
+  --shadow: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #070b24; --surface: #0e1438; --surface-2: #161d4a; --border: #252e63;
+    --text: #eef1ff; --text-muted: #aab3dd; --primary: #5b8dff; --primary-hover: #7aa2ff;
+    --primary-contrast: #06103a; --success: #4cd29a; --warning: #f0b45a; --danger: #ff8a85;
+    --focus: #8fb0ff; --shadow: none;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-text: var(--text);
+  --color-muted: var(--text-muted);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-on-primary: var(--primary-contrast);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --radius-card: var(--radius);
+  --shadow-card: var(--shadow);
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+html { background: var(--bg); color: var(--text); font-family: var(--font-sans); -webkit-text-size-adjust: 100%; }
+body { min-height: 100dvh; margin: 0; line-height: 1.55; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
