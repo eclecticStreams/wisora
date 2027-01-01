@@ -1,0 +1,36 @@
+From 5d575436f68644db0f2552bf9c96ee83619cbe99 Mon Sep 17 00:00:00 2001
+From: Wisora <a@b>
+Date: Fri, 1 Jan 2027 11:21:14 +0000
+Subject: [PATCH] ci: use JDK 25 for the Firestore emulator
+
+---
+ .github/workflows/ci.yml            | 2 +-
+ tests-rules/firestore.rules.test.ts | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index c250a5e..c723c5b 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -17,6 +17,6 @@ jobs:
+       - uses: actions/setup-node@v4
+         with: { node-version: 22, cache: npm }
+       - uses: actions/setup-java@v4
+-        with: { distribution: temurin, java-version: 21 }
++        with: { distribution: temurin, java-version: 25 }
+       - run: npm ci
+       - run: npm run test:rules
+diff --git a/tests-rules/firestore.rules.test.ts b/tests-rules/firestore.rules.test.ts
+index 8df04df..54d4bf3 100644
+--- a/tests-rules/firestore.rules.test.ts
++++ b/tests-rules/firestore.rules.test.ts
+@@ -1,5 +1,5 @@
+ /**
+- * Firestore security-rules tests. Run with `npm run test:rules` (needs Java 11+ and network access to
++ * Firestore security-rules tests. Run with `npm run test:rules` (needs Java 25+ and network access to
+  * download the Firestore emulator on first run). NOT executed in the environment that wrote them,
+  * so treat the first run as the first verification and fix whichever side (rules or test) is wrong.
+  */
+-- 
+2.43.0
+
