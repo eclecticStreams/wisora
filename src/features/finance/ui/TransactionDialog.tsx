@@ -27,6 +27,8 @@ export function TransactionDialog({ transaction: tx, preset, onClose }: Props) {
   const [date, setDate] = useState(toDateInput(tx?.occurredAt ?? nowMs(), timezone));
   const [description, setDescription] = useState(tx?.description ?? "");
   const [notes, setNotes] = useState(tx?.notes ?? "");
+  const [scope, setScope] = useState<string>(tx?.scope ?? "");
+  const [method, setMethod] = useState(tx?.paymentMethod ?? "");
   const [err, setErr] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -52,7 +54,10 @@ export function TransactionDialog({ transaction: tx, preset, onClose }: Props) {
     const record: Transaction = {
       id, ownerId: uid, type, amountMinor, currency, accountId, occurredAt, description: description.trim(), notes: notes.trim(),
       status: "posted", createdAt: tx?.createdAt ?? now, updatedAt: now,
-      ...(type === "transfer" ? { destinationAccountId: destId, ...(goalId ? { savingsGoalId: goalId } : {}) } : categoryId ? { categoryId } : {}),
+      ...(type === "transfer" ? { destinationAccountId: destId, ...(goalId ? { savingsGoalId: goalId } : {}) } : categoryId && categoryId !== "custom:" ? { categoryId: categoryId.trim() } : {}),
+      ...(scope === "personal" || scope === "business" ? { scope } : {}),
+      ...(method.trim() ? { paymentMethod: method.trim() } : {}),
+      ...(tx?.importId ? { importId: tx.importId } : {}), // editing must not lose the import reference
     };
     const v = validateTransaction(record, accounts, uid);
     if (!v.ok) return setErr(v.errors);
@@ -96,7 +101,14 @@ export function TransactionDialog({ transaction: tx, preset, onClose }: Props) {
           </Field>
         </>)}
         {type !== "transfer" && (
-          <Field id="t-cat" label="Category"><Select id="t-cat" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}><option value="">Uncategorised</option>{cats.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</Select></Field>)}
+          <Field id="t-cat" label="Category"><Select id="t-cat" value={categoryId.startsWith("custom:") ? "custom:" : categoryId} onChange={(e) => setCategoryId(e.target.value)}><option value="">Uncategorised</option>{cats.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}<option value="custom:">Custom…</option></Select></Field>)}
+        {type !== "transfer" && categoryId.startsWith("custom:") && (<>
+          <Field id="t-custom" label="Custom category name"><Input id="t-custom" list="t-customs" value={categoryId.slice(7)} maxLength={40} onChange={(e) => setCategoryId(`custom:${e.target.value}`)} /></Field>
+          <datalist id="t-customs">{[...new Set(transactions.filter((t) => t.type === type && t.categoryId?.startsWith("custom:")).map((t) => t.categoryId!.slice(7)))].map((c) => <option key={c} value={c} />)}</datalist>
+        </>)}
+        <Field id="t-scope" label="Personal or business"><Select id="t-scope" value={scope} onChange={(e) => setScope(e.target.value)}><option value="">Not set</option><option value="personal">Personal</option><option value="business">Business</option></Select></Field>
+        <Field id="t-method" label="Payment method"><Input id="t-method" list="t-methods" value={method} maxLength={40} onChange={(e) => setMethod(e.target.value)} /></Field>
+        <datalist id="t-methods">{["Cash", "Bank transfer", "Debit card", "POS", "Mobile money"].map((m) => <option key={m} value={m} />)}</datalist>
         <Field id="t-date" label="Date"><Input id="t-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
         <Field id="t-desc" label="Description"><Input id="t-desc" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={200} /></Field>
         <Field id="t-notes" label="Notes (private)"><Input id="t-notes" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={2000} /></Field>

@@ -2,8 +2,8 @@ import { collection, deleteDoc, doc, onSnapshot, setDoc, writeBatch } from "fire
 import { getDb } from "@/lib/firebase/client";
 import { clearDocPending, reportDocPending, runWrite } from "@/features/offline/sync";
 
-export type Col = "accounts" | "transactions" | "budgets" | "savingsGoals" | "habits" | "habitLogs" | "lifeGoals" | "notes" | "obstacles" | "reviews" | "recurring";
-const NOUN: Record<Col, string> = { accounts: "account", transactions: "transaction", budgets: "budget", savingsGoals: "savings goal", habits: "habit", habitLogs: "habit entry", lifeGoals: "goal", notes: "note", obstacles: "answer", reviews: "review", recurring: "recurring item" };
+export type Col = "accounts" | "transactions" | "budgets" | "savingsGoals" | "habits" | "habitLogs" | "lifeGoals" | "notes" | "obstacles" | "reviews" | "recurring" | "activities";
+const NOUN: Record<Col, string> = { accounts: "account", transactions: "transaction", budgets: "budget", savingsGoals: "savings goal", habits: "habit", habitLogs: "habit entry", lifeGoals: "goal", notes: "note", obstacles: "answer", reviews: "review", recurring: "recurring item", activities: "activity" };
 
 /** Live listener. Served from the device cache when offline; also reports documents still waiting to sync. */
 export function subscribeCol<T>(uid: string, name: Col, onData: (rows: T[]) => void, onError: (e: Error) => void) {

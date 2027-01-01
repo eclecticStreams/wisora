@@ -1,4 +1,5 @@
 "use client";
+import { InstallPrompt } from "@/features/pwa/InstallPrompt";
 import { nowMs } from "@/lib/clock";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -7,6 +8,7 @@ import { useAuth } from "@/features/auth/AuthProvider";
 import { buildCompass, type CompassAction } from "@/features/compass/build";
 import { useCompassHidden } from "@/features/compass/useHidden";
 import { saveRecord } from "@/features/finance/data";
+import { ActivityOverview } from "@/features/activities/ActivityOverview";
 import { useFinance } from "@/features/finance/FinanceProvider";
 import { logId } from "@/features/habits/types";
 import { useLife } from "@/features/life/LifeProvider";
@@ -78,6 +80,8 @@ export default function HomePage() {
 
         <p className="text-sm text-muted">Today's habits: {c.habits.total ? `${c.habits.done} of ${c.habits.total} done.` : "none due."} <Link className="text-primary underline" href="/habits">Open Habits</Link></p>
       </>)}
+      <InstallPrompt />
+      <ActivityOverview />
     </div>
   );
 }

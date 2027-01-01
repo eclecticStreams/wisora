@@ -1,3 +1,4 @@
+import { InstallPrompt } from "@/features/pwa/InstallPrompt";
 import Link from "next/link";
 import { Logo } from "@/components/ui/Logo";
 import { SITE } from "@/config/site";
@@ -19,6 +20,7 @@ export default function Landing() {
         </nav>
       </header>
       <main id="main">
+      <InstallPrompt />
         <section className="py-14 md:py-24">
           <p className="text-sm font-semibold text-primary">Personal operating system</p>
           <h1 className="mt-3 max-w-3xl text-4xl font-bold leading-tight tracking-tight md:text-6xl">{SITE.tagline}</h1>

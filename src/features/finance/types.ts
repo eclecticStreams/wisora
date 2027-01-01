@@ -16,6 +16,7 @@ export interface Account extends AccountRecord {
 }
 
 export interface Transaction extends TransactionRecord {
+  scope?: "personal" | "business"; paymentMethod?: string;
   description: string;
   notes: string;
   savingsGoalId?: string;

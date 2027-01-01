@@ -2,7 +2,7 @@ import { EmailAuthProvider, GoogleAuthProvider, deleteUser, reauthenticateWithCr
 import { collection, deleteDoc, doc, getDocs, updateDoc, waitForPendingWrites, writeBatch } from "firebase/firestore";
 import { getDb, wipeLocalData } from "@/lib/firebase/client";
 
-const COLLECTIONS = ["transactions", "habitLogs", "habits", "budgets", "savingsGoals", "lifeGoals", "notes", "obstacles", "reviews", "recurring", "accounts"] as const;
+const COLLECTIONS = ["transactions", "habitLogs", "habits", "budgets", "savingsGoals", "lifeGoals", "notes", "obstacles", "reviews", "recurring", "activities", "accounts"] as const;
 
 /**
  * Permanently deletes the signed-in user's records and sign-in account. Requires a connection and a

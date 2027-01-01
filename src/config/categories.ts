@@ -11,4 +11,4 @@ export const EXPENSE_CATEGORIES: Category[] = [
   { id: "health", label: "Health" }, { id: "utilities", label: "Utilities" }, { id: "other_expense", label: "Other expenses" },
 ];
 export const ALL_CATEGORIES = [...INCOME_CATEGORIES, ...EXPENSE_CATEGORIES];
-export const categoryLabel = (id?: string) => (id ? ALL_CATEGORIES.find((c) => c.id === id)?.label ?? "Uncategorised" : "Uncategorised");
+export const categoryLabel = (id?: string) => (id?.startsWith("custom:") ? id.slice(7) || "Uncategorised" : id ? ALL_CATEGORIES.find((c) => c.id === id)?.label ?? "Uncategorised" : "Uncategorised");

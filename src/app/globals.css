@@ -65,3 +65,8 @@ html { background: var(--bg); color: var(--text); font-family: var(--font-sans);
 body { min-height: 100dvh; margin: 0; line-height: 1.55; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* Printing and "Save as PDF": dark-theme text must stay readable on white paper. */
+@media print {
+  :root, :root[data-theme="dark"] { --bg: #fff; --surface: #fff; --surface-2: #eee; --text: #000; --text-muted: #333; }
+}

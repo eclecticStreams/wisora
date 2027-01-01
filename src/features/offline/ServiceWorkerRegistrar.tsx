@@ -1,4 +1,5 @@
 "use client";
+import "@/features/pwa/install";
 import { useEffect } from "react";
 
 /** Registers the app-shell service worker in production only. It never caches API or Firestore traffic. */

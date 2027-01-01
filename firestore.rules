@@ -82,7 +82,9 @@ service cloud.firestore {
                  && acct(uid, d.destinationAccountId).archived == false
                  && !('categoryId' in d))
               : (!('destinationAccountId' in d) && !('savingsGoalId' in d)))
-        && d.keys().hasOnly(['id','ownerId','type','amountMinor','currency','accountId','destinationAccountId','categoryId','description','notes','occurredAt','savingsGoalId','importId','status','createdAt','updatedAt'])
+        && d.keys().hasOnly(['id','ownerId','type','amountMinor','currency','accountId','destinationAccountId','categoryId','description','notes','occurredAt','savingsGoalId','importId','scope','paymentMethod','status','createdAt','updatedAt'])
+        && (!('scope' in d) || d.scope in ['personal','business'])
+        && (!('paymentMethod' in d) || (d.paymentMethod is string && d.paymentMethod.size() <= 40))
         && (!('importId' in d) || (d.importId is string && d.importId.size() <= 64));
     }
     match /users/{userId}/transactions/{txId} {
@@ -122,7 +124,9 @@ service cloud.firestore {
           && (d.deadlineAt == null || isInt(d.deadlineAt))
           && d.accountId is string && acct(userId, d.accountId).currency == d.currency
           && d.status in ['active','completed','archived']
-          && d.keys().hasOnly(['id','ownerId','name','description','targetMinor','currency','deadlineAt','accountId','status','createdAt','updatedAt']);
+          && d.keys().hasOnly(['id','ownerId','name','description','targetMinor','currency','deadlineAt','accountId','status','details','goalId','createdAt','updatedAt'])
+          && (!('details' in d) || (d.details is map && d.details.size() <= 12))
+          && (!('goalId' in d) || (d.goalId is string && d.goalId.size() <= 64));
       }
       allow read: if isOwner(userId);
       allow create: if isOwner(userId) && validGoal(request.resource.data) && request.resource.data.id == goalId;
@@ -264,6 +268,25 @@ service cloud.firestore {
       allow read: if isOwner(userId);
       allow create: if isOwner(userId) && validRecurring(request.resource.data) && request.resource.data.id == recId;
       allow update: if isOwner(userId) && validRecurring(request.resource.data) && immutableOnUpdate(request.resource.data);
+      allow delete: if isOwner(userId);
+    }
+
+    match /users/{userId}/activities/{activityId} {
+      function str(v, max) { return v is string && v.size() <= max; }
+      function validActivity(d) {
+        return d.ownerId == userId && d.createdAt is int && d.updatedAt is int
+          && str(d.title, 120) && d.title.size() > 0 && str(d.category, 60) && d.category.size() > 0
+          && str(d.subcategory, 60) && str(d.organisation, 120) && str(d.location, 120) && str(d.description, 2000)
+          && str(d.link, 500) && str(d.time, 5) && str(d.currency, 3)
+          && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && (d.durationMin == null || (d.durationMin is int && d.durationMin >= 0))
+          && (d.costMinor == null || (d.costMinor is int && d.costMinor >= 0))
+          && d.status in ['planned','completed','missed','cancelled','rescheduled']
+          && d.keys().hasOnly(['id','ownerId','title','category','subcategory','date','time','organisation','location','description','link','durationMin','costMinor','currency','status','createdAt','updatedAt']);
+      }
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && validActivity(request.resource.data) && request.resource.data.id == activityId;
+      allow update: if isOwner(userId) && validActivity(request.resource.data) && immutableOnUpdate(request.resource.data);
       allow delete: if isOwner(userId);
     }
 

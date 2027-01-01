@@ -6,7 +6,7 @@
  * requests (Firebase, Google) and non-GET requests are never touched.
  * Pages are static shells with no user content, so caching them is safe on shared devices;
  * logout additionally reloads from the network. */
-const VERSION = "wisora-shell-v2";
+const VERSION = "wisora-shell-v3";
 const OFFLINE_URL = "/offline.html";
 
 self.addEventListener("install", (event) => {

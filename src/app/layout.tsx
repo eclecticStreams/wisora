@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
   icons: { apple: "/apple-touch-icon.png" },
 };
-export const viewport: Viewport = { themeColor: "#0a4fe0", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#0a4fe0", width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

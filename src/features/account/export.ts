@@ -5,7 +5,7 @@ import { toDateInput } from "@/features/finance/dates";
 import { formatDecimal } from "@/features/finance/money";
 import type { Account, Transaction } from "@/features/finance/types";
 
-const COLLECTIONS = ["accounts", "transactions", "budgets", "savingsGoals", "habits", "habitLogs", "lifeGoals", "notes", "obstacles", "reviews", "recurring"] as const;
+const COLLECTIONS = ["accounts", "transactions", "budgets", "savingsGoals", "habits", "habitLogs", "lifeGoals", "notes", "obstacles", "reviews", "recurring", "activities"] as const;
 
 /** Spreadsheet apps run cells starting with = + - @ as formulas. Neutralise them, then quote. */
 export function csvCell(value: string): string {

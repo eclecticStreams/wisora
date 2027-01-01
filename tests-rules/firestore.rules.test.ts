@@ -282,3 +282,22 @@ describe("recurring items and weekly budgets", () => {
     await no(setDoc(A("budgets/w2"), budget("w2", { period: "daily" })));
   });
 });
+
+describe("activities and new transaction fields", () => {
+  const activity = (o: object = {}) => ({ id: "a1", ownerId: "alice", title: "Match", category: "Football", subcategory: "", date: "2027-01-01", time: "", organisation: "", location: "", description: "", link: "", durationMin: 90, costMinor: null, currency: "NGN", status: "completed", details: { goals: 2 }, goalId: "", createdAt: T, updatedAt: T, ...o });
+
+  it("lets only the owner write and read a valid activity", async () => {
+    await ok(setDoc(A("activities/a1"), activity()));
+    await no(getDoc(doc(bob(), "users/alice/activities/a1")));
+    await no(getDoc(doc(anon(), "users/alice/activities/a1")));
+  });
+  it("rejects a bad status, unknown field or negative cost", async () => {
+    await no(setDoc(A("activities/a1"), activity({ status: "attended" })));
+    await no(setDoc(A("activities/a1"), activity({ extra: true })));
+    await no(setDoc(A("activities/a1"), activity({ costMinor: -1 })));
+  });
+  it("validates scope and payment method", async () => {
+    await ok(setDoc(A("transactions/t1"), tx("t1", { scope: "business", paymentMethod: "Cash", categoryId: "custom:Data" })));
+    await no(setDoc(A("transactions/t2"), tx("t2", { scope: "other" })));
+  });
+});
